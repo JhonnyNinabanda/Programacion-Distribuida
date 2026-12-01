@@ -44,6 +44,8 @@ dependencies {
 
     //Load Balancer
     implementation("io.quarkus:quarkus-smallrye-stork")
+    implementation("io.smallrye.stork:stork-service-discovery-static-list")
+
 }
 
 tasks.withType<JavaCompile> {

@@ -9,6 +9,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.List;
 
@@ -18,6 +19,10 @@ import java.util.List;
 @ApplicationScoped
 @Transactional
 public class AuthorRest {
+
+    @Inject
+    @ConfigProperty(name = "quarkus.http.port")
+    int ServerPort;
 
     final AuthorRepository authorRepository;
 
@@ -46,6 +51,10 @@ public class AuthorRest {
     @GET
     @Path("/find/{isbn}")
     public List<Author> findByBook(@PathParam("isbn") String isbn) {
-        return authorRepository.findByBook(isbn);
+
+        return authorRepository.findByBook(isbn).stream().peek(author -> {
+            var newName = author.getName() + "-" + ServerPort;
+            author.setName(newName);
+        }).toList();
     }
 }
