@@ -44,7 +44,11 @@ dependencies {
 
     //Load Balancer
     implementation("io.quarkus:quarkus-smallrye-stork")
-    implementation("io.smallrye.stork:stork-service-discovery-static-list")
+    //implementation("io.smallrye.stork:stork-service-discovery-static-list")
+    implementation("io.smallrye.stork:stork-service-discovery-consul")
+
+    //Jackson
+    implementation("io.quarkus:quarkus-jackson")
 
 }
 

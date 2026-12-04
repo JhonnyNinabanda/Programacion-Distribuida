@@ -47,6 +47,8 @@ dependencies {
 
     implementation("io.smallrye.stork:stork-service-discovery-static-list")
 
+    implementation("io.smallrye.stork:stork-service-discovery-consul")
+
 
 }
 
