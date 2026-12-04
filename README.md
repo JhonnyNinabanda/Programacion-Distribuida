@@ -4,7 +4,7 @@ Repositorio de prácticas y proyectos desarrollados durante la asignatura de **P
 
 ## Objetivo
 
-Este repositorio contiene ejercicios y aplicaciones desarrolladas durante el curso para comprender conceptos fundamentales de:
+Este repositorio contiene ejercicios, laboratorios y aplicaciones desarrolladas durante el curso para comprender conceptos fundamentales de:
 
 - Aplicaciones Web Java
 - Servicios REST
@@ -13,8 +13,13 @@ Este repositorio contiene ejercicios y aplicaciones desarrolladas durante el cur
 - PostgreSQL
 - Helidon
 - Quarkus
+- Spring Boot
 - JPA / Hibernate
 - MicroProfile
+- Flyway
+- Consul
+- Service Discovery
+- Load Balancing
 - Arquitecturas Distribuidas
 
 ---
@@ -29,6 +34,7 @@ prog-distribuida
 ├── web03
 ├── app-authors
 ├── app-books
+├── app-customers
 │
 ├── gradle
 ├── gradlew
@@ -83,13 +89,13 @@ Primer servicio REST desarrollado con RESTEasy y Undertow.
 GET /api/hola/{nombre}
 ```
 
-### Ejemplo
+## Ejemplo
 
 ```http
 GET /api/hola/Jhonny
 ```
 
-Respuesta:
+### Respuesta
 
 ```json
 {
@@ -101,7 +107,7 @@ Respuesta:
 
 # Proyecto: web03
 
-Microservicio desarrollado con Helidon conectado a PostgreSQL usando Docker.
+Microservicio desarrollado con Helidon conectado a PostgreSQL utilizando Docker.
 
 ## Tecnologías
 
@@ -125,7 +131,7 @@ Microservicio desarrollado con Helidon conectado a PostgreSQL usando Docker.
 GET /books
 ```
 
-### Ejemplo de respuesta
+## Ejemplo de respuesta
 
 ```json
 [
@@ -154,47 +160,61 @@ Microservicio desarrollado con Quarkus para la gestión de autores.
 - Panache Repository
 - CDI
 - PostgreSQL
+- Flyway
 - MicroProfile Config
+- Consul
 
 ## Conceptos aprendidos
 
 - Entidades JPA
-- Repositorios
+- Repositorios con Panache
 - Inyección de Dependencias
-- Configuración externa
+- Persistencia con Hibernate
+- Migraciones con Flyway
 - APIs REST
-- Persistencia de datos
+- Service Discovery
+- Self Registration
 
-## Entidad
+## Entidades
 
 ```text
 Author
 ├── id
 ├── name
 └── version
+
+BookAuthor
+├── bookIsbn
+└── authorId
 ```
 
 ## Endpoints
 
-### Obtener todos los autores
+Obtener todos los autores
 
 ```http
 GET /authors
 ```
 
-### Obtener autor por ID
+Obtener autor por ID
 
 ```http
 GET /authors/{id}
 ```
 
-### Ejemplo
+Buscar autores de un libro
+
+```http
+GET /authors/find/{isbn}
+```
+
+## Ejemplo
 
 ```http
 GET /authors/1
 ```
 
-Respuesta:
+### Respuesta
 
 ```json
 {
@@ -203,6 +223,21 @@ Respuesta:
   "version": 1
 }
 ```
+
+## Consul
+
+Registro automático del servicio mediante:
+
+```java
+AuthorsLifeCycle
+```
+
+Implementa:
+
+- StartupEvent
+- ShutdownEvent
+- Service Registration
+- Service Deregistration
 
 ---
 
@@ -214,17 +249,25 @@ Microservicio desarrollado con Quarkus para la gestión de libros e inventario.
 
 - Quarkus
 - Hibernate ORM
-- Panache
+- Panache Repository
 - PostgreSQL
+- Flyway
 - JSON-B
+- REST Client
+- Consul
+- SmallRye Stork
 
 ## Conceptos aprendidos
 
 - Relaciones One-To-One
-- Inventario
-- Persistencia con JPA
-- Consultas mediante Repository
-- APIs REST
+- Relaciones Many-To-Many
+- DTOs
+- Service Layer
+- MicroProfile REST Client
+- Service Discovery
+- Load Balancing
+- Round Robin
+- Comunicación entre Microservicios
 
 ## Entidades
 
@@ -247,38 +290,232 @@ Inventory
 └── version
 ```
 
-## Relación
+## Relaciones
+
+### One-To-One
 
 ```text
 Book
-  │
-  │ One-To-One
-  ▼
+ │
+ │ One-To-One
+ ▼
 Inventory
 ```
 
-## Endpoint
+### Many-To-Many
+
+```text
+Book
+ │
+ │ Many-To-Many
+ ▼
+Author
+```
+
+## DTOs
+
+```text
+BookDto
+
+AuthorDto
+```
+
+## Endpoints
 
 ```http
 GET /books
+
+GET /books/{isbn}
 ```
 
-### Ejemplo
+## Comunicación entre microservicios
 
-```json
-[
-  {
-    "isbn": "978-0134686097",
-    "title": "Effective Java",
-    "price": 45.00,
-    "version": 1,
-    "inventory": {
-      "sold": 10,
-      "supplied": 50,
-      "version": 1
-    }
-  }
-]
+```text
+app-books
+      │
+      ▼
+
+AuthorRestClient
+
+      │
+      ▼
+
+app-authors
+```
+
+Implementado mediante:
+
+```java
+@RestClient
+```
+
+---
+
+## Service Discovery
+
+Inicialmente:
+
+```java
+@RegisterRestClient(
+    baseUri = "http://localhost:8070"
+)
+```
+
+Posteriormente:
+
+```java
+@RegisterRestClient(
+    baseUri = "stork://app-authors"
+)
+```
+
+---
+
+## Load Balancing con SmallRye Stork
+
+Configuración:
+
+```properties
+quarkus.stork.app-authors.service-discovery.type=static
+
+quarkus.stork.app-authors.service-discovery.address-list=localhost:8070,localhost:8071,localhost:8072
+
+quarkus.stork.app-authors.load-balancer.type=round-robin
+```
+
+Instancias simuladas:
+
+```text
+localhost:8070
+
+localhost:8071
+
+localhost:8072
+```
+
+Balanceador:
+
+```text
+Round Robin
+```
+
+Distribuye automáticamente las peticiones entre las distintas instancias de `app-authors`.
+
+---
+
+# Proyecto: app-customers
+
+Microservicio desarrollado con Spring Boot para explorar Service Discovery utilizando Spring Cloud Consul.
+
+## Tecnologías
+
+- Spring Boot
+- Spring MVC
+- Spring Cloud Consul Discovery
+- Spring Actuator
+- Tomcat Embebido
+
+## Conceptos aprendidos
+
+- Spring Boot
+- Auto Configuration
+- Spring MVC
+- Actuator
+- Health Checks
+- Service Discovery
+- Registro automático de servicios
+
+## Configuración
+
+```yaml
+server:
+  port: 8090
+
+spring:
+  application:
+    name: app-customers
+
+  cloud:
+    consul:
+      host: localhost
+      port: 8500
+```
+
+## Registro Automático
+
+Spring registra automáticamente el servicio en Consul mediante:
+
+```text
+spring-cloud-starter-consul-discovery
+```
+
+sin necesidad de implementar clases de ciclo de vida como:
+
+```java
+AuthorsLifeCycle
+
+BooksLifeCycle
+```
+
+## Health Check
+
+Spring expone automáticamente:
+
+```http
+/actuator/health
+```
+
+Consul utiliza este endpoint para verificar el estado del servicio.
+
+---
+
+# Service Discovery
+
+Durante el curso se implementaron dos enfoques:
+
+## Registro Manual con Quarkus
+
+```text
+app-authors
+      │
+      ▼
+
+AuthorsLifeCycle
+
+      │
+      ▼
+
+Consul
+```
+
+```text
+app-books
+      │
+      ▼
+
+BooksLifeCycle
+
+      │
+      ▼
+
+Consul
+```
+
+---
+
+## Registro Automático con Spring Boot
+
+```text
+app-customers
+      │
+      ▼
+
+Spring Cloud Consul Discovery
+
+      │
+      ▼
+
+Consul
 ```
 
 ---
@@ -287,7 +524,7 @@ GET /books
 
 ## PostgreSQL
 
-La base de datos utilizada en los proyectos Quarkus es:
+Base de datos utilizada:
 
 ```text
 modelo-db
@@ -306,22 +543,52 @@ books_authors
 
 ---
 
-# Docker
+# Flyway
 
-Docker se utiliza para ejecutar PostgreSQL y Adminer.
-
-## Servicios
-
-### PostgreSQL
+Migraciones gestionadas mediante:
 
 ```text
-Puerto: 5432
+Flyway
 ```
 
-### Adminer
+Ejemplos:
+
+```text
+V1.0.1__crear_tabla_autores.sql
+
+V1.0.2__crear_tabla_libros.sql
+
+V1.0.3__crear_tabla_inventory.sql
+```
+
+Beneficios:
+
+- Versionado de base de datos
+- Migraciones automáticas
+- Reproducibilidad del entorno
+
+---
+
+# Docker
+
+Docker se utiliza para ejecutar la infraestructura de apoyo.
+
+## PostgreSQL
+
+```text
+localhost:5432
+```
+
+## Adminer
 
 ```text
 http://localhost:9080
+```
+
+## Consul
+
+```text
+http://localhost:8500
 ```
 
 ---
@@ -338,11 +605,18 @@ http://localhost:9080
 - Undertow
 - Helidon
 - Quarkus
+- Spring Boot
+- Spring MVC
 - Hibernate ORM
 - JPA
-- Panache
+- Panache Repository
 - CDI
 - MicroProfile Config
+- MicroProfile REST Client
+- Flyway
+- Consul
+- Spring Cloud Consul Discovery
+- SmallRye Stork
 - JSON-B
 
 ---
@@ -371,4 +645,32 @@ Periodo Académico: 2026 - 2027
 
 ✅ app-books implementado
 
-Continuando el aprendizaje de Arquitecturas Distribuidas, Microservicios y Cloud Native Java.
+✅ app-customers implementado
+
+✅ JPA / Hibernate
+
+✅ Panache Repository
+
+✅ DTOs
+
+✅ Service Layer
+
+✅ REST Client
+
+✅ Flyway
+
+✅ Consul
+
+✅ Service Discovery
+
+✅ Self Registration
+
+✅ Spring Cloud Consul Discovery
+
+✅ SmallRye Stork
+
+✅ Load Balancing Round Robin
+
+---
+
+**Continuando el aprendizaje de Arquitecturas Distribuidas, Microservicios, Service Discovery, Load Balancing y Cloud Native Java.**
