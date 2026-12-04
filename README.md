@@ -19,6 +19,7 @@ Este repositorio contiene ejercicios, laboratorios y aplicaciones desarrolladas 
 - Flyway
 - Consul
 - Service Discovery
+- Health Checks
 - Load Balancing
 - Arquitecturas Distribuidas
 
@@ -174,6 +175,7 @@ Microservicio desarrollado con Quarkus para la gestión de autores.
 - APIs REST
 - Service Discovery
 - Self Registration
+- Health Checks
 
 ## Entidades
 
@@ -202,10 +204,22 @@ Obtener autor por ID
 GET /authors/{id}
 ```
 
-Buscar autores de un libro
+Buscar autores por ISBN
 
 ```http
 GET /authors/find/{isbn}
+```
+
+Health Check
+
+```http
+GET /ping
+```
+
+### Respuesta
+
+```text
+pong
 ```
 
 ## Ejemplo
@@ -238,6 +252,15 @@ Implementa:
 - ShutdownEvent
 - Service Registration
 - Service Deregistration
+- Health Checks
+
+Consul utiliza el endpoint:
+
+```http
+GET /ping
+```
+
+para verificar periódicamente el estado del servicio.
 
 ---
 
@@ -268,6 +291,7 @@ Microservicio desarrollado con Quarkus para la gestión de libros e inventario.
 - Load Balancing
 - Round Robin
 - Comunicación entre Microservicios
+- Health Checks
 
 ## Entidades
 
@@ -326,9 +350,13 @@ AuthorDto
 GET /books
 
 GET /books/{isbn}
+
+GET /books/test
+
+GET /ping
 ```
 
-## Comunicación entre microservicios
+## Comunicación entre Microservicios
 
 ```text
 app-books
@@ -351,9 +379,9 @@ Implementado mediante:
 
 ---
 
-## Service Discovery
+# Service Discovery
 
-Inicialmente:
+## Primera versión
 
 ```java
 @RegisterRestClient(
@@ -361,7 +389,9 @@ Inicialmente:
 )
 ```
 
-Posteriormente:
+---
+
+## Segunda versión
 
 ```java
 @RegisterRestClient(
@@ -371,9 +401,11 @@ Posteriormente:
 
 ---
 
-## Load Balancing con SmallRye Stork
+# Load Balancing con SmallRye Stork
 
-Configuración:
+## Descubrimiento estático
+
+Configuración inicial:
 
 ```properties
 quarkus.stork.app-authors.service-discovery.type=static
@@ -393,13 +425,43 @@ localhost:8071
 localhost:8072
 ```
 
-Balanceador:
+---
 
-```text
-Round Robin
+## Descubrimiento dinámico con Consul
+
+Configuración final:
+
+```properties
+quarkus.stork.app-authors.service-discovery.type=consul
+
+quarkus.stork.app-authors.service-discovery.consul-host=localhost
+
+quarkus.stork.app-authors.service-discovery.consul-port=8500
+
+quarkus.stork.app-authors.service-discovery.application=app-authors
+
+quarkus.stork.app-authors.service-discovery.refresh-period=5s
+
+quarkus.stork.app-authors.load-balancer.type=round-robin
 ```
 
-Distribuye automáticamente las peticiones entre las distintas instancias de `app-authors`.
+---
+
+## Round Robin
+
+Distribuye automáticamente las peticiones entre múltiples instancias.
+
+Ejemplo:
+
+```text
+Petición 1 → 8070
+
+Petición 2 → 8071
+
+Petición 3 → 8072
+
+Petición 4 → 8070
+```
 
 ---
 
@@ -449,7 +511,7 @@ Spring registra automáticamente el servicio en Consul mediante:
 spring-cloud-starter-consul-discovery
 ```
 
-sin necesidad de implementar clases de ciclo de vida como:
+sin necesidad de implementar:
 
 ```java
 AuthorsLifeCycle
@@ -471,52 +533,155 @@ Consul utiliza este endpoint para verificar el estado del servicio.
 
 # Service Discovery
 
-Durante el curso se implementaron dos enfoques:
+Durante el curso se implementaron tres enfoques.
 
-## Registro Manual con Quarkus
-
-```text
-app-authors
-      │
-      ▼
-
-AuthorsLifeCycle
-
-      │
-      ▼
-
-Consul
-```
+## Comunicación directa
 
 ```text
 app-books
       │
       ▼
 
-BooksLifeCycle
-
-      │
-      ▼
-
-Consul
+localhost:8070
 ```
 
 ---
 
-## Registro Automático con Spring Boot
+## Stork con lista estática
 
 ```text
-app-customers
+app-books
       │
       ▼
 
-Spring Cloud Consul Discovery
+Stork
+
+      │
+      ▼
+
+8070
+
+8071
+
+8072
+```
+
+---
+
+## Stork + Consul
+
+```text
+app-books
+      │
+      ▼
+
+AuthorRestClient
+
+      │
+      ▼
+
+Stork
 
       │
       ▼
 
 Consul
+
+      │
+      ▼
+
+app-authors
 ```
+
+---
+
+# Health Checks y Monitoreo
+
+Consul monitorea todos los microservicios registrados mediante verificaciones periódicas.
+
+Ejemplo:
+
+```java
+var checkOptions = new CheckOptions()
+        .setHttp(checkUrl)
+        .setInterval("10s")
+        .setDeregisterAfter("10s");
+```
+
+Funciones:
+
+- Verificar disponibilidad de los servicios.
+- Marcar servicios como Passing o Critical.
+- Eliminar automáticamente servicios sin respuesta.
+- Mantener actualizado el catálogo de servicios.
+
+Estado esperado:
+
+```text
+app-authors -> Passing
+
+app-books -> Passing
+
+consul -> Passing
+```
+
+---
+
+# Arquitectura Final
+
+```text
+                 Consul
+                    │
+                    ▼
+
+      app-authors (8070)
+
+      app-authors (8071)
+
+      app-authors (8072)
+
+                    ▲
+                    │
+
+                  Stork
+
+                    ▲
+                    │
+
+            AuthorRestClient
+
+                    ▲
+                    │
+
+                app-books
+```
+
+Flujo:
+
+```text
+app-books
+      │
+      ▼
+
+AuthorRestClient
+
+      │
+      ▼
+
+Stork
+
+      │
+      ▼
+
+Consul
+
+      │
+      ▼
+
+app-authors
+```
+
+Consul mantiene el registro de servicios y Stork realiza el descubrimiento dinámico y balanceo de carga mediante Round Robin.
 
 ---
 
@@ -536,8 +701,11 @@ Ejecutada mediante Docker Compose.
 
 ```text
 authors
+
 books
+
 inventory
+
 books_authors
 ```
 
@@ -665,11 +833,27 @@ Periodo Académico: 2026 - 2027
 
 ✅ Self Registration
 
+✅ Health Checks
+
+✅ Endpoint /ping
+
+✅ Monitoreo de servicios con Consul
+
 ✅ Spring Cloud Consul Discovery
 
 ✅ SmallRye Stork
 
-✅ Load Balancing Round Robin
+✅ Stork Service Discovery estático
+
+✅ Stork Service Discovery dinámico
+
+✅ Integración Stork + Consul
+
+✅ Múltiples instancias de app-authors
+
+✅ Round Robin
+
+✅ Load Balancing
 
 ---
 
