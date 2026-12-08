@@ -1,0 +1,10 @@
+#traefik -api.insecure=true --api.dashboard=true --entrypoints.http.address=:80 --entrypoints.traefik.address=:8888
+#el archivo evita colocar el comando gigantesco
+api:
+  insecure: true
+  dashboard: true
+entryPoints:
+  http:
+    address: ":7070"
+  traefik:
+    address: ":8888"

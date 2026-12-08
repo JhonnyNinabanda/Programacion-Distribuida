@@ -1,0 +1,31 @@
+{
+    auto_https off
+}
+
+:9090 {
+    log {
+        output file caddy-access.log
+        format console
+
+    }
+
+    #http://127.0.0.1:9090/app-authors/authors
+     # -> http://127.0.0.1:8070
+     # -> http://127.0.0.1:8071
+     # el StripPrefix(middleware) puede eliminar partes del url antes de enviar al servicio
+    handle_path /app-authors* {
+        reverse_proxy http://127.0.0.1:8070 http://127.0.0.1:8071 {
+            lb_policy round_robin
+            health_uri /ping
+            health_interval 10s
+        }
+    }
+
+    handle_path /app-books* {
+        reverse_proxy http://127.0.0.1:8080 {
+            lb_policy round_robin
+            health_uri /ping
+            health_interval 10s
+        }
+    }
+}
